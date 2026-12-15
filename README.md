@@ -250,7 +250,7 @@ Add or rename a status in `model/TaskStatus.java`; the boards and drop-downs fol
 * Unit tests for `KeywordRouter`, `EmployeeBalancer` and `TaskHeap` (they have no Spring dependency, so they are easy to test).
 
 
-11. Open the app
+## 10. Open the app
 
 Login page: http://localhost:8087/login
 
