@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Attendance')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<div class="page">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="toolbar">
+        <h1>Attendance</h1>
+        <form method="get" th:action="@{/attendance}" class="inline">
+            <input type="date" name="date" th:value="${date}" onchange="this.form.submit()">
+        </form>
+    </div>
+    <p class="muted">Present = the employee punched in that day. If punch in did not work, mark the person <b>Present</b> by hand.
+        <b>Leave</b> takes back their not-started tickets and they get no new tickets. A note is optional.</p>
+    <div class="panel">
+        <table class="table">
+            <tr><th>Employee</th><th>Designation</th><th>Punch in</th><th>Punch out</th><th>Status on this day</th><th>Mark</th></tr>
+            <tr th:each="m : ${members}">
+                <td th:text="${m.employee.name}"></td>
+                <td th:text="${m.employee.designation}"></td>
+                <td th:text="${m.punchIn != null ? #temporals.format(m.punchIn, 'HH:mm') : '-'}"></td>
+                <td th:text="${m.punchOut != null ? #temporals.format(m.punchOut, 'HH:mm') : '-'}"></td>
+                <td>
+                    <span class="badge ok" th:if="${m.present and (m.mark == null or m.mark != 'PRESENT')}">PRESENT</span>
+                    <span class="badge ok" th:if="${m.present and m.mark == 'PRESENT'}">PRESENT (marked)</span>
+                    <span class="badge absent" th:if="${!m.present and m.mark == 'LEAVE'}">LEAVE</span>
+                    <span class="badge absent" th:if="${!m.present and m.mark != 'LEAVE'}">NOT PUNCHED IN</span>
+                </td>
+                <td>
+                    <form method="post" th:action="@{/attendance}" class="inline">
+                        <input type="hidden" name="employeeId" th:value="${m.employee.id}">
+                        <input type="hidden" name="date" th:value="${date}">
+                        <input type="text" name="note" placeholder="note (optional)">
+                        <button class="btn" type="submit" name="status" value="PRESENT" th:if="${!m.present}">Present</button>
+                        <button class="btn danger" type="submit" name="status" value="LEAVE" th:if="${m.mark != 'LEAVE'}">Leave</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${members.isEmpty()}"><td colspan="6" class="muted">No members</td></tr>
+        </table>
+    </div>
+</div>
+</body>
+</html>

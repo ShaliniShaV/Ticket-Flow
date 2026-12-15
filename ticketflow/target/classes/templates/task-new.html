@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('New ticket')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<div class="page">
+    <div th:replace="~{fragments :: flash}"></div>
+    <h1>Create ticket</h1>
+    <form class="panel form" method="post" th:action="@{/tasks}" enctype="multipart/form-data">
+        <label>Title *</label>
+        <input type="text" name="title" required>
+
+        <label>Description</label>
+        <textarea name="description" rows="5"></textarea>
+
+        <div class="row">
+            <div>
+                <label>Priority *</label>
+                <select name="priority">
+                    <option th:each="p : ${priorities}" th:value="${p}" th:text="${p}" th:selected="${p.name() == 'MEDIUM'}"></option>
+                </select>
+            </div>
+            <div>
+                <label>Skill needed</label>
+                <input type="text" name="skill" list="skills" value="GENERAL">
+                <datalist id="skills">
+                    <option value="BACKEND"><option value="FRONTEND"><option value="DATABASE">
+                    <option value="QA"><option value="NETWORK"><option value="SUPPORT"><option value="GENERAL">
+                </datalist>
+            </div>
+        </div>
+
+        <div class="row">
+            <div>
+                <label>Start date (automatic: today, cannot be changed)</label>
+                <input type="date" th:value="${today}" readonly disabled>
+            </div>
+            <div>
+                <label>Due date</label>
+                <input type="date" name="dueDate">
+            </div>
+        </div>
+
+        <div class="row">
+            <div th:if="${me.role.name() == 'ADMIN'}">
+                <label>Team (needed when no employee is chosen)</label>
+                <select name="teamLeadId">
+                    <option value="">-- choose team --</option>
+                    <option th:each="l : ${teamLeads}" th:value="${l.id}" th:text="${l.name} + ' team'"></option>
+                </select>
+            </div>
+            <div>
+                <label>Assign manually to (optional)</label>
+                <select name="assigneeId">
+                    <option value="">-- none, use auto assign --</option>
+                    <option th:each="m : ${members}" th:value="${m.id}"
+                            th:text="|${m.name}${away.contains(m.id) ? ' (not present today)' : ''} - ${m.skill}|"></option>
+                </select>
+            </div>
+        </div>
+
+        <label class="check" th:if="${me.role.name() == 'ADMIN'}"><input type="checkbox" name="autoAssign" value="true" checked> Auto assign now</label>
+        <p class="muted" th:if="${me.role.name() == 'TEAM_LEAD'}">The ticket is auto assigned to a present member of your team when you create it (or to the member you pick above).</p>
+
+        <label>Files (optional, you can pick many)</label>
+        <input type="file" name="files" multiple>
+
+        <button class="btn primary" type="submit">Create ticket</button>
+    </form>
+</div>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Ticket')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<div class="page">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="toolbar">
+        <h1>
+            <span class="badge" th:classappend="'p-' + ${task.priority.name().toLowerCase()}" th:text="${task.ticketNo}">TKT</span>
+            <span th:text="${task.title}">Title</span>
+        </h1>
+        <span class="spacer"></span>
+        <a class="btn" th:href="${me.role.name() == 'EMPLOYEE'} ? @{/my} : @{/board}">Back</a>
+    </div>
+
+    <div class="panel grid">
+        <div><span class="k">Ticket no</span><span th:text="${task.ticketNo}"></span></div>
+        <div><span class="k">Status</span><span class="badge status" th:text="${task.status.label}"></span></div>
+        <div><span class="k">Priority</span><span th:text="${task.priority}"></span></div>
+        <div><span class="k">Assignee</span>
+            <span th:text="${task.assigneeId != null ? names.get(task.assigneeId) : 'Unassigned'}"></span></div>
+        <div><span class="k">Created by</span><span th:text="${names.get(task.createdById)}"></span></div>
+        <div><span class="k">Created</span><span th:text="${#temporals.format(task.createdAt, 'dd MMM yyyy HH:mm')}"></span></div>
+        <div><span class="k">Start date (automatic)</span><span th:text="${task.startDate != null ? task.startDate : '-'}"></span></div>
+        <div><span class="k">Due date</span>
+            <span th:text="${task.dueDate != null ? task.dueDate : '-'}"></span>
+            <span class="badge overdue-tag" th:if="${task.overdue()}">OVERDUE</span></div>
+        <div><span class="k">Skill</span><span th:text="${task.skill}"></span></div>
+    </div>
+
+    <div class="panel">
+        <h3>Description</h3>
+        <p class="pre" th:text="${task.description != null and !task.description.isEmpty() ? task.description : 'No description'}"></p>
+    </div>
+
+    <div class="panel">
+        <h3>Files</h3>
+        <ul class="files">
+            <li th:each="f : ${files}">
+                <a th:href="@{/files/{id}(id=${f.id})}" th:text="${f.fileName}">file</a>
+                <span class="muted" th:text="|${f.size / 1024} KB, ${f.uploadedBy}|"></span>
+            </li>
+            <li class="muted" th:if="${files.isEmpty()}">No files attached</li>
+        </ul>
+        <form th:if="${canUpload}" method="post" th:action="@{/tasks/{id}/files(id=${task.id})}" enctype="multipart/form-data" class="inline">
+            <input type="file" name="files" multiple required>
+            <button class="btn" type="submit">Upload</button>
+        </form>
+    </div>
+
+    <div class="panel" th:if="${locked and me.role.name() == 'ADMIN'}">
+        <h3>Read only</h3>
+        <p class="muted">Admin view: status, due date and start date are read only. They change when the team lead or the employee updates the ticket. You can still re-assign and attach files.</p>
+    </div>
+    <div class="panel" th:if="${locked and me.role.name() != 'ADMIN'}">
+        <h3>View only</h3>
+        <p class="muted">This ticket is in <b th:text="${task.status.label}"></b> status, which is controlled by the team lead. You can see it but cannot change it.</p>
+    </div>
+
+    <div class="panel" th:unless="${locked}">
+        <h3>Update status</h3>
+        <form method="post" th:action="@{/tasks/{id}/update(id=${task.id})}" class="form">
+            <div class="row">
+                <div>
+                    <label>Status</label>
+                    <select name="status">
+                        <option th:each="s : ${statusOptions}" th:value="${s}" th:text="${s.label}" th:selected="${s == task.status}"></option>
+                    </select>
+                </div>
+                <div>
+                    <label>Due date (change when it will be done)</label>
+                    <input type="date" name="dueDate" th:value="${task.dueDate}">
+                </div>
+            </div>
+            <label>What is the status now? (note)</label>
+            <textarea name="note" rows="3" placeholder="Example: API done, waiting for DB team"></textarea>
+            <button class="btn primary" type="submit">Save</button>
+        </form>
+    </div>
+
+    <div class="panel" th:if="${me.role.name() == 'ADMIN' and task.teamLeadId == null}">
+        <h3>Not routed to a team yet</h3>
+        <p class="muted">No keyword matched a department for this ticket. Send it to a team, auto assign then picks a present member.</p>
+        <form method="post" th:action="@{/tasks/{id}/route(id=${task.id})}" class="inline">
+            <select name="teamLeadId" required>
+                <option value="">-- choose team --</option>
+                <option th:each="l : ${teamLeads}" th:value="${l.id}" th:text="|${l.name} team (${l.department})|"></option>
+            </select>
+            <button class="btn primary" type="submit">Send to team</button>
+        </form>
+    </div>
+
+    <div class="panel" th:if="${canManage and task.teamLeadId != null}">
+        <h3>Assign / re-assign</h3>
+        <form method="post" th:action="@{/tasks/{id}/assign(id=${task.id})}" class="inline">
+            <select name="assigneeId">
+                <option value="">-- Unassigned --</option>
+                <option th:each="e : ${candidates}" th:value="${e.id}"
+                        th:text="|${e.name}${away.contains(e.id) ? ' (not present today)' : ''} - ${e.skill}|"
+                        th:selected="${e.id == task.assigneeId}"></option>
+            </select>
+            <button class="btn" type="submit">Assign</button>
+        </form>
+    </div>
+
+    <div class="panel">
+        <h3>Activity</h3>
+        <table class="table">
+            <tr th:each="a : ${activity}">
+                <td class="nowrap muted" th:text="${#temporals.format(a.createdAt, 'dd MMM HH:mm')}"></td>
+                <td class="nowrap"><b th:text="${a.actorName}"></b></td>
+                <td th:text="${a.message}"></td>
+            </tr>
+        </table>
+    </div>
+</div>
+</body>
+</html>

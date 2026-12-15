@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Tickets')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<div class="page wide">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="toolbar">
+        <h1>Tickets</h1>
+    </div>
+
+    <div class="tabs">
+        <a th:href="@{/tickets(tab='CREATE')}" th:classappend="${tab == 'CREATE'} ? 'active'">Create ticket</a>
+        <a th:href="@{/tickets(tab='UPLOAD')}" th:classappend="${tab == 'UPLOAD'} ? 'active'">Upload Excel</a>
+        <a th:href="@{/tickets(tab='TRACKER')}" th:classappend="${tab == 'TRACKER'} ? 'active'">
+            <span>Ticket tracker</span> <span class="count" th:if="${needMove > 0}" th:text="${needMove}">0</span>
+        </a>
+        <a th:href="@{/tickets(tab='KEYWORDS')}" th:classappend="${tab == 'KEYWORDS'} ? 'active'">Keywords</a>
+    </div>
+
+    <!-- ===================== create ticket ===================== -->
+    <th:block th:if="${tab == 'CREATE'}">
+        <form class="panel form" method="post" th:action="@{/tickets/create}" enctype="multipart/form-data">
+            <h3>Create ticket</h3>
+            <p class="muted">The team (Development / Support) is picked automatically from the keywords found in the title and description.
+                The ticket goes to that team and is auto assigned to a present member at once.
+                If no keyword matches, you choose the team.</p>
+            <div class="flash" th:if="${needTeam != null}">No keyword matched. Choose the team below.</div>
+            <label>Title *</label>
+            <input type="text" name="title" th:value="${formTitle}" required>
+
+            <label>Description</label>
+            <textarea name="description" rows="5" th:text="${formDescription}"></textarea> -->
+
+            <div class="row">
+                <div>
+                    <label>Priority</label>
+                    <select name="priority">
+                        <option value="">Auto (from words like urgent, outage)</option>
+                        <option th:each="p : ${priorities}" th:value="${p}" th:text="${p}" th:selected="${formPriority != null and formPriority == p.name()}"></option>
+                    </select>
+                </div>
+                <div>
+                    <label th:text="${needTeam != null} ? 'Team * (no keyword matched, choose one)' : 'Team'">Team</label>
+                    <select name="department" th:required="${needTeam != null}">
+                        <option value="" th:text="${needTeam != null} ? '-- choose team --' : 'Auto (by keywords)'">Auto (by keywords)</option>
+                        <option th:each="d : ${departments}" th:value="${d}" th:text="${d}"></option>
+                    </select>
+                </div>
+            </div> 
+
+            <label>File (optional, you can pick many)</label>
+            <input type="file" name="files" multiple>
+
+            <button class="btn primary" type="submit">Create ticket</button>
+        </form>
+    </th:block>
+
+    <!-- ===================== excel upload ===================== -->
+    <th:block th:if="${tab == 'UPLOAD'}">
+        <form class="panel form" method="post" th:action="@{/tickets/upload}" enctype="multipart/form-data">
+            <h3>Upload Excel</h3>
+            <p class="muted">One row = one ticket. Columns (first row):
+                <b>Title</b>, <b>Description</b>, <b>Priority</b> (LOW, MEDIUM, HIGH, CRITICAL, empty = taken from the words) and <b>File</b>
+                (name of a file to attach, e.g. <i>wifi-photo.png</i>; several names separated by comma).
+                Each ticket goes to the team whose keywords match its title and description and is auto assigned to a present member.
+                A row where no keyword matches is still created and waits in the <b>Ticket tracker</b>, where you use <b>Move to</b> to send it to a team.
+                Every row (created or skipped) is saved in the Ticket tracker as history.</p>
+            <p><a class="btn" th:href="@{/tickets/template}">Download Excel template</a></p>
+
+            <label>Excel file (.xlsx) *</label>
+            <input type="file" name="excel" accept=".xlsx" required>
+
+           <!--  <label>Files named in the File column (optional, pick all of them here)</label> -->
+           <!--  <input type="file" name="files" multiple>
+
+            <label>If no keyword matches a row, send it to</label> -->
+            <select name="fallbackDepartment">
+                <option value="">-- nobody: wait in the Ticket tracker for Move to --</option>
+                <option th:each="d : ${departments}" th:value="${d}" th:text="${d}"></option>
+            </select>
+
+            <button class="btn primary" type="submit">Upload and create tickets</button>
+        </form>
+    </th:block>
+
+    <!-- ===================== ticket tracker (history) ===================== -->
+    <th:block th:if="${tab == 'TRACKER'}">
+        <div class="panel">
+            <h3>Ticket tracker <span class="count" th:text="${tracker.size()}">0</span></h3>
+            <p class="muted">History of every ticket created here or from an Excel file.</p>
+            <table class="table">
+                <tr><th>When</th><th>Source</th><th>Title</th><th>What happened</th><th>Ticket</th><th>Now</th></tr>
+                <tr th:each="r : ${tracker}">
+                    <td th:text="${#temporals.format(r.record.createdAt, 'dd MMM HH:mm')}">time</td>
+                    <td th:text="${r.record.source}">source</td>
+<!--                     <td th:text="${r.record.rowNo > 0 ? r.record.rowNo : '-'}">1</td>
+ -->                    <td th:text="${r.record.title}">Title</td>
+                    <td>
+                        <span class="badge ok" th:if="${r.record.created}">OK</span>
+                        <span class="badge absent" th:if="${!r.record.created}">PROBLEM</span>
+                        <span th:text="${r.record.message}">message</span>
+                    </td>
+                    <td>
+                        <a th:if="${r.task != null}" th:href="@{/tasks/{id}(id=${r.task.id})}" th:text="${r.task.ticketNo}">TKT</a>
+                    </td>
+                    <td>
+                        <form method="post" th:if="${r.needsMove}" th:action="@{/tickets/move}" class="inline">
+                            <input type="hidden" name="taskId" th:value="${r.task.id}">
+                            <select name="teamLeadId" required>
+                                <option value="">Move to ...</option>
+                                <option th:each="l : ${leads}" th:value="${l.id}" th:text="|${l.name} (${l.department})|"></option>
+                            </select>
+                            <button class="btn primary" type="submit">Move</button>
+                        </form>
+                        <th:block th:if="${r.record.created and r.task != null and r.teamName != null}">
+                            <div>Moved to <b th:text="${r.teamName}">Hedy</b></div>
+                            <div class="muted" th:if="${r.assigneeName != null}" th:text="|Assigned to ${r.assigneeName}|">Assigned</div>
+                            <div class="muted" th:if="${r.assigneeName == null}">Waiting for a present member (automatic)</div>
+                        </th:block>
+                    </td>
+                </tr>
+                <tr th:if="${tracker.isEmpty()}"><td colspan="7" class="muted">No tickets created here yet</td></tr>
+            </table>
+        </div>
+    </th:block>
+
+    <!-- ===================== keywords ===================== -->
+    <th:block th:if="${tab == 'KEYWORDS'}">
+        <div class="panel">
+            <h3>Keywords per team</h3>
+            <table class="table">
+                <tr><th>Team</th><th>Keyword</th><th></th></tr>
+                <tr th:each="r : ${rules}">
+                    <td th:text="${r.department}"></td>
+                    <td th:text="${r.keyword}"></td>
+                    <td>
+                        <form method="post" th:action="@{/tickets/rules/{id}/delete(id=${r.id})}" class="inline">
+                            <button class="btn danger" type="submit">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${rules.isEmpty()}"><td colspan="3" class="muted">No keywords yet</td></tr>
+            </table>
+            <form method="post" th:action="@{/tickets/rules}" class="rowform">
+                <select name="department" required>
+                    <option value="">-- team --</option>
+                    <option th:each="d : ${departments}" th:value="${d}" th:text="${d}"></option>
+                </select>
+                <input type="text" name="keywords" placeholder="keywords separated by comma, e.g. vpn, wifi, router" required>
+                <button class="btn primary" type="submit">Add keywords</button>
+            </form>
+        </div>
+    </th:block>
+</div>
+</body>
+</html>

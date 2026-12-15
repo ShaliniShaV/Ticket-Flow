@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Employees')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<div class="page wide">
+    <div th:replace="~{fragments :: flash}"></div>
+    <h1>Employees</h1>
+    <p class="muted"></p>
+
+    <div class="panel" th:if="${me.role.name() == 'ADMIN'}">
+        <h3>Team leads</h3>
+        <table class="table">
+            <tr><th>Name</th><th>Email (login)</th><th>Designation</th><th>Department</th><th>Skill</th></tr>
+            <tr th:each="l : ${leads}">
+                <td th:text="${l.name}"></td>
+                <td th:text="${l.email}"></td>
+                <td th:text="${l.designation}"></td>
+                <td th:text="${l.department}"></td>
+                <td th:text="${l.skill}"></td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="panel">
+        <h3>Team members</h3>
+        <table class="table">
+            <tr><th>Name</th><th>Email (login)</th><th>Team lead</th><th>Designation</th><th>Department</th><th>Skill</th>
+                <th>Open tickets</th><th>Punch in</th><th>Punch out</th><th>Today</th><th></th></tr>
+            <tr th:each="m : ${members}">
+                <td th:text="${m.employee.name}"></td>
+                <td th:text="${m.employee.email}"></td>
+                <td th:text="${m.employee.teamLeadId != null ? names.get(m.employee.teamLeadId) : '-'}"></td>
+                <td th:text="${m.employee.designation}"></td>
+                <td th:text="${m.employee.department}"></td>
+                <td th:text="${m.employee.skill}"></td>
+                <td th:text="|${m.open}/${m.employee.maxCapacity}|"></td>
+                <td th:text="${m.punchIn != null ? #temporals.format(m.punchIn, 'HH:mm') : '-'}"></td>
+                <td th:text="${m.punchOut != null ? #temporals.format(m.punchOut, 'HH:mm') : '-'}"></td>
+                <td>
+                    <span class="badge absent" th:unless="${m.present}">NOT PRESENT</span>
+                    <span class="badge ok" th:if="${m.present}">PRESENT</span>
+                </td>
+                <td><a class="btn" th:href="@{/my(employeeId=${m.employee.id})}">Open page</a></td>
+            </tr>
+            <tr th:if="${members.isEmpty()}"><td colspan="11" class="muted">No members yet</td></tr>
+        </table>
+    </div>
+
+</div>
+</body>
+</html>

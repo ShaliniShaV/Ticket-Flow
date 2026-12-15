@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' - TicketFlow'">TicketFlow</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<nav th:fragment="nav" class="nav" th:if="${me != null}">
+    <a class="brand" th:href="@{/}">TicketFlow</a>
+    <th:block th:if="${me.role.name() != 'EMPLOYEE'}">
+        <a th:href="@{/dashboard}">Dashboard</a>
+        <a th:href="@{/board}">Board</a>
+        <a th:href="@{/status-board}">Status board</a>
+<!--         <a th:href="@{/tasks/new}">+ New ticket</a>--> 
+       <a th:href="@{/tasks/new}" th:if="${me.role.name() != 'ADMIN'}">+ New ticket</a>
+        <a th:href="@{/attendance}">Attendance</a>
+        <a th:href="@{/employees}">Employees</a>
+        <a th:href="@{/tickets}" th:if="${me.role.name() == 'ADMIN'}">Tickets</a>
+    </th:block>
+    <th:block th:if="${me.role.name() == 'EMPLOYEE'}">
+        <a th:href="@{/my}">My tasks</a>
+    </th:block>
+    <span class="spacer"></span>
+    <span class="punchbox">
+        <span class="muted" th:if="${punch == null or punch.punchIn == null}">Not punched in</span>
+        <span th:if="${punch != null and punch.punchIn != null}">In <b th:text="${#temporals.format(punch.punchIn, 'HH:mm')}">09:00</b></span>
+        <span th:if="${punch != null and punch.punchOut != null}">Out <b th:text="${#temporals.format(punch.punchOut, 'HH:mm')}">18:00</b></span>
+        <form method="post" th:action="@{/punch/in}" class="inline" th:if="${punch == null or punch.punchIn == null or punch.punchOut != null}">
+            <button class="btn punch-in" type="submit">Punch in</button>
+        </form>
+        <form method="post" th:action="@{/punch/out}" class="inline" th:if="${punch != null and punch.punchIn != null and punch.punchOut == null}">
+            <button class="btn punch-out" type="submit">Punch out</button>
+        </form>
+    </span>
+    <span class="who" th:text="|${me.name} (${me.role.name()})|">Name</span>
+    <a th:href="@{/logout}">Logout</a>
+</nav>
+<div th:fragment="flash" th:if="${msg != null}" class="flash" th:text="${msg}">message</div>
+</body>
+</html>

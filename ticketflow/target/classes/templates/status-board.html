@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Status board')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<div class="page wide">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="toolbar">
+        <h1>Status board <span class="muted small" th:if="${me.role.name() != 'ADMIN'}">(drag a card to any status)</span>
+        <span class="muted small" th:if="${me.role.name() == 'ADMIN'}">(read only, team leads and employees update status)</span></h1>
+        <form th:if="${me.role.name() == 'ADMIN'}" method="get" th:action="@{/status-board}" class="inline">
+            <select name="team" onchange="this.form.submit()">
+                <option value="">All teams</option>
+                <option th:each="l : ${teamLeads}" th:value="${l.id}" th:text="${l.name} + ' team'"
+                        th:selected="${team != null and team == l.id}"></option>
+            </select>
+        </form>
+        <span class="spacer"></span>
+       <!--  <a class="btn" th:href="@{/tasks/new}">+ Create ticket</a> -->
+        
+    </div>
+
+    <div class="board status-board">
+        <div class="col" th:each="g : ${groups}" th:attr="data-status=${g.key.name()}"
+             th:classappend="${(g.key.closed ? 'col-closed ' : '') + (me.role.name() == 'ADMIN' ? 'locked' : '')}">
+            <div class="col-head">
+                <b th:text="${g.key.label}">Status</b>
+                <span class="count" th:text="${g.value.size()}">0</span>
+            </div>
+            <div class="card" th:each="t : ${g.value}" th:attr="data-id=${t.id},draggable=${me.role.name() != 'ADMIN'}"
+                 th:classappend="${t.overdue()} ? 'overdue'">
+                <span class="badge" th:classappend="'p-' + ${t.priority.name().toLowerCase()}" th:text="${t.ticketNo}">TKT</span>
+                <span class="badge overdue-tag" th:if="${t.overdue()}">OVERDUE</span>
+                <a class="title" th:href="@{/tasks/{id}(id=${t.id})}" th:text="${t.title}">Title</a>
+                <div class="meta">
+                    <span th:text="${t.assigneeId != null ? names.get(t.assigneeId) : 'Unassigned'}">who</span>
+                    <span th:text="${t.dueDate != null ? 'due ' + t.dueDate : 'no due date'}">due</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.querySelectorAll('.card[draggable=true]').forEach(function (c) {
+    c.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', c.dataset.id); });
+});
+document.querySelectorAll('.col[data-status]:not(.locked)').forEach(function (col) {
+    col.addEventListener('dragover', function (e) { e.preventDefault(); col.classList.add('over'); });
+    col.addEventListener('dragleave', function () { col.classList.remove('over'); });
+    col.addEventListener('drop', function (e) {
+        e.preventDefault();
+        col.classList.remove('over');
+        var id = e.dataTransfer.getData('text/plain');
+        if (!id) return;
+        fetch('/tasks/' + id + '/status', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+            body: 'status=' + encodeURIComponent(col.dataset.status)
+        }).then(function (r) {
+            if (r.ok) { location.reload(); } else { alert('You cannot change this ticket'); }
+        });
+    });
+});
+</script>
+</body>
+</html>

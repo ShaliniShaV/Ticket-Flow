@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Tasks')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<div class="page wide">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="toolbar">
+        <h1 th:text="${target.id == me.id ? 'My tasks' : 'Tasks of ' + target.name}">My tasks</h1>
+        <span class="muted" th:if="${target.id != me.id}" th:text="|${target.designation} · ${target.skill}|"></span>
+        <span class="spacer"></span>
+        <a class="btn" th:if="${manager}" th:href="@{/dashboard}">Back to dashboard</a>
+    </div>
+
+    <div class="panel">
+        <h3>My attendance today</h3>
+        <span th:if="${targetPunch == null or targetPunch.punchIn == null}" class="badge absent">NOT PUNCHED IN</span>
+        <span th:if="${targetPunch != null and targetPunch.punchIn != null}" class="badge ok">PRESENT</span>
+        <span th:if="${targetPunch != null and targetPunch.punchIn != null}"
+              th:text="|Punch in ${#temporals.format(targetPunch.punchIn, 'HH:mm')}${targetPunch.punchOut != null ? ' · Punch out ' + #temporals.format(targetPunch.punchOut, 'HH:mm') : ''}|"></span>
+    </div>
+
+    <div class="panel">
+        <h3>Team members</h3>
+        <div class="people">
+            <div class="person" th:each="e : ${teammates}">
+                <b th:text="${e.employee.name}">Name</b>
+                <span class="badge absent" th:unless="${e.present}">NOT PRESENT</span>
+                <span class="badge ok" th:if="${e.present}">PRESENT</span>
+                <div class="sub" th:text="|${e.employee.designation} · ${e.employee.skill}|">designation</div>
+                <div class="sub" th:if="${e.punchIn != null}"
+                     th:text="|In ${#temporals.format(e.punchIn, 'HH:mm')}${e.punchOut != null ? ' · Out ' + #temporals.format(e.punchOut, 'HH:mm') : ''}|">punch</div>
+                <div class="sub" th:text="|Open tickets: ${load.get(e.employee.id) != null ? load.get(e.employee.id) : 0}/${e.employee.maxCapacity}|">load</div>
+            </div>
+            <div class="muted" th:if="${teammates.isEmpty()}">No other members in this team</div>
+        </div>
+    </div>
+
+    <h2>Status board
+        <span class="muted small" th:if="${!readOnly and !manager}">(drag between To Do, Open, In Progress. Other statuses are set by your team lead, view only)</span>
+        <span class="muted small" th:if="${!readOnly and manager}">(drag a card to any status)</span>
+    </h2>
+    <div class="board status-board">
+        <div class="col" th:each="g : ${groups}" th:attr="data-status=${g.key.name()}"
+             th:classappend="${(readOnly or !(manager or g.key.employeeAllowed)) ? 'locked' : ''}">
+            <div class="col-head">
+                <b th:text="${g.key.label}">Status</b>
+                <span class="count" th:text="${g.value.size()}">0</span>
+            </div>
+            <div class="card" th:each="t : ${g.value}"
+                 th:attr="data-id=${t.id},draggable=${!readOnly and (manager or t.status.employeeAllowed)}"
+                 th:classappend="${t.overdue()} ? 'overdue'">
+                <span class="badge" th:classappend="'p-' + ${t.priority.name().toLowerCase()}" th:text="${t.ticketNo}">TKT</span>
+                <span class="badge overdue-tag" th:if="${t.overdue()}">OVERDUE</span>
+                <a class="title" th:href="@{/tasks/{id}(id=${t.id})}" th:text="${t.title}">Title</a>
+                <div class="meta"><span th:text="${t.dueDate != null ? 'due ' + t.dueDate : 'no due date'}">due</span></div>
+            </div>
+        </div>
+    </div>
+
+    <h2>Tickets</h2>
+    <div class="panel" th:if="${rows.isEmpty()}"><span class="muted">No tickets assigned</span></div>
+    <div class="panel" th:each="r : ${rows}" th:with="t=${r.task}">
+        <div class="toolbar">
+            <span class="badge" th:classappend="'p-' + ${t.priority.name().toLowerCase()}" th:text="${t.ticketNo}">TKT</span>
+            <a class="title" th:href="@{/tasks/{id}(id=${t.id})}" th:text="${t.title}">Title</a>
+            <span class="badge status" th:text="${t.status.label}">status</span>
+            <span class="badge overdue-tag" th:if="${t.overdue()}">OVERDUE</span>
+            <span class="muted small" th:text="|start ${t.startDate} · due ${t.dueDate != null ? t.dueDate : '-'}|"></span>
+        </div>
+        <p class="muted" th:if="${readOnly}"></p>
+        <p class="muted" th:if="${!readOnly and !manager and !t.status.employeeAllowed}"
+           th:text="|Status: ${t.status.label} (set by team lead, view only)|"></p>
+        <form th:if="${!readOnly and (manager or t.status.employeeAllowed)}" method="post"
+              th:action="@{/tasks/{id}/update(id=${t.id})}" class="rowform">
+            <input type="hidden" name="back" th:value="'/my?employeeId=' + ${target.id}">
+            <select name="status">
+                <option th:each="s : ${manager ? allStatuses : employeeStatuses}" th:value="${s}" th:text="${s.label}" th:selected="${s == t.status}"></option>
+            </select>
+            <input type="date" name="dueDate" th:value="${t.dueDate}" title="Due date">
+            <input type="text" name="note" placeholder="Status note (what is happening now?)">
+            <button class="btn primary" type="submit">Save</button>
+        </form>
+        <div class="points" th:if="${!r.updates.isEmpty()}">
+            <b>Updates</b>
+            <ul>
+                <li th:each="u : ${r.updates}">
+                    <span th:text="${u.message}">Status: To Do -> In Progress. Note: API done</span>
+                    <span class="muted small" th:text="|${u.actorName}, ${#temporals.format(u.createdAt, 'dd MMM HH:mm')}|">who, when</span>
+                </li>
+            </ul>
+        </div>
+        <div class="muted small" th:if="${r.updates.isEmpty()}">No updates yet. Write a status note and Save, it will show here as a point.</div>
+    </div>
+</div>
+
+<script>
+document.querySelectorAll('.card[draggable=true]').forEach(function (c) {
+    c.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', c.dataset.id); });
+});
+document.querySelectorAll('.col[data-status]:not(.locked)').forEach(function (col) {
+    col.addEventListener('dragover', function (e) { e.preventDefault(); col.classList.add('over'); });
+    col.addEventListener('dragleave', function () { col.classList.remove('over'); });
+    col.addEventListener('drop', function (e) {
+        e.preventDefault();
+        col.classList.remove('over');
+        var id = e.dataTransfer.getData('text/plain');
+        if (!id) return;
+        fetch('/tasks/' + id + '/status', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+            body: 'status=' + encodeURIComponent(col.dataset.status)
+        }).then(function (r) {
+            if (r.ok) { location.reload(); } else { alert('You cannot change this ticket'); }
+        });
+    });
+});
+</script>
+</body>
+</html>

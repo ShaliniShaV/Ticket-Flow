@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Login')}"></head>
+<body>
+<div class="login-box">
+    <h1>TicketFlow</h1>
+    <p class="muted">Auto Ticket Assigning System</p>
+    <div class="flash error" th:if="${error != null}" th:text="${error}">error</div>
+    <form method="post" th:action="@{/login}">
+        <label>Email</label>
+        <input type="email" name="email" required autofocus>
+        <label>Password</label>
+        <input type="password" name="password" required>
+        <button class="btn primary" type="submit">Login</button>
+    </form>
+    <div class="demo">
+        <b>Demo logins</b>
+        <div>Admin: admin@demo.com / admin123</div>
+        <div>Team lead: hedy@demo.com / pass123</div>
+        <div>Employee: priya@demo.com / pass123</div>
+    </div>
+</div>
+</body>
+</html>

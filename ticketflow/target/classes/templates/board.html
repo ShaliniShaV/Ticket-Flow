@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Board')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<div class="page wide">
+    <div th:replace="~{fragments :: flash}"></div>
+    <div class="toolbar">
+        <h1>Team board</h1>
+        <form th:if="${me.role.name() == 'ADMIN'}" method="get" th:action="@{/board}" class="inline">
+            <select name="team" onchange="this.form.submit()">
+                <option value="">All teams</option>
+                <option th:each="l : ${teamLeads}" th:value="${l.id}" th:text="${l.name} + ' team'"
+                        th:selected="${team != null and team == l.id}"></option>
+            </select>
+        </form>
+        <span class="spacer"></span>
+        <form method="post" th:action="@{/assign/auto}" class="inline">
+            <input type="hidden" name="team" th:value="${team}">
+            <button class="btn primary" type="submit">Auto Assign</button>
+        </form>
+        <form method="post" th:action="@{/assign/undo}" class="inline">
+            <input type="hidden" name="team" th:value="${team}">
+            <button class="btn" type="submit">Undo</button>
+        </form>
+        <a class="btn" th:href="@{/tasks/new}">+ Create ticket</a>
+    </div>
+
+    <div class="board">
+        <div class="col" th:each="c : ${columns}" th:classappend="${c.employee == null} ? 'col-unassigned'">
+            <div class="col-head">
+                <th:block th:if="${c.employee == null}">
+                    <b>Unassigned</b>
+                    <span class="count" th:text="${c.tasks.size()}">0</span>
+                </th:block>
+                <th:block th:unless="${c.employee == null}">
+                    <b th:text="${c.employee.name}">Name</b>
+                    <span class="count" th:text="|${c.load}/${c.employee.maxCapacity}|">0/5</span>
+                    <span class="badge absent" th:unless="${c.present}">ABSENT</span>
+                    <div class="sub" th:text="|${c.employee.designation} · ${c.employee.skill}|">designation</div>
+                </th:block>
+            </div>
+            <a class="card" th:each="t : ${c.tasks}" th:href="@{/tasks/{id}(id=${t.id})}"
+               th:classappend="${t.overdue()} ? 'overdue'">
+                <span class="badge" th:classappend="'p-' + ${t.priority.name().toLowerCase()}" th:text="${t.ticketNo}">TKT-0001</span>
+                <span class="badge overdue-tag" th:if="${t.overdue()}">OVERDUE</span>
+                <div class="title" th:text="${t.title}">Title</div>
+                <div class="meta">
+                    <span th:text="${t.status.label}">To Do</span>
+                    <span th:text="${t.dueDate != null ? 'due ' + t.dueDate : 'no due date'}">due</span>
+                </div>
+            </a>
+            <div class="empty" th:if="${c.tasks.isEmpty()}">No tickets</div>
+        </div>
+    </div>
+</div>
+</body>
+</html>
