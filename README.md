@@ -1,6 +1,6 @@
 # TicketFlow - automatic ticket routing and assigning
 
-Spring Boot + Thymeleaf + PostgreSQL, with the important logic written in plain core Java (heaps, hash maps, a keyword scorer
+Spring Boot + DSA + Core Java + Thymeleaf + PostgreSQL, with the important logic written in plain core Java (heaps, hash maps, a keyword scorer
 and an Excel reader). A ticket is created (form or Excel), the **keywords** decide the team (Development / Support), and the
 system **auto assigns** it to the best team member who is present today.
 
